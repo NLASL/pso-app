@@ -16,7 +16,7 @@
     ...BUIT,
     profiles: [{ id: 'xofer', nom: 'Xòfer de prova', email: 'xofer@prova', rol: 'xofer', actiu: true },
       { id: 'admin', nom: 'Admin', email: 'admin@prova', rol: 'admin', actiu: true }],
-    obres: [{ id: 'o1', nom: 'Port de Barcelona', mode_banyera: 'viatges', fact_pauses: true, fact_espera: true, fact_avaries: false, capatas_email: '', actiu: true }],
+    obres: [{ id: 'o1', nom: 'Port de Barcelona', mode_banyera: 'viatges', fact_pauses: true, fact_espera: true, fact_avaries: false, capatas_email: '', tractors_ids: [], maquines_ids: [], viatges_previstos: null, actiu: true }],
     tractors: [{ id: 't1', matricula: '1234 ABC', actiu: true }, { id: 't2', matricula: '5678 DEF', actiu: true }],
     maquines: [{ id: 'm1', nom: 'Remolc banyera', tipus: 'banyera', color: '#1d4f7c', actiu: true },
       { id: 'm2', nom: 'Trailla D85', tipus: 'trailla', color: '#6b2c78', actiu: true },

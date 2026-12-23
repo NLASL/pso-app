@@ -32,10 +32,14 @@
     const ocupat = (camp_, id) => us.find((u) => u[camp_] === id);
     const ultim = j || meves()[0] || {};
     const obres = actius('obres');
-    const tr = actius('tractors').map((t) => ({ ...t, off: !!ocupat('tractor_id', t.id) }));
-    const mq = actius('maquines').map((m) => ({ ...m, off: !!ocupat('maquina_id', m.id) }));
+    const obraSel = j ? j.obra_id : ([ui.sel.obra, ultim.obra_id].find((id) => obres.some((o) => o.id === id)) || (obres[0] || {}).id);
+    const ob = per('obres', obraSel);
+    // Si l'obra no té equips assignats, es mostren tots perquè el xòfer mai es quedi bloquejat.
+    const permet = (llista, id) => !(llista && llista.length) || llista.includes(id);
+    const tr = actius('tractors').filter((t) => permet(ob.tractors_ids, t.id)).map((t) => ({ ...t, off: !!ocupat('tractor_id', t.id) }));
+    const mq = actius('maquines').filter((m) => permet(ob.maquines_ids, m.id)).map((m) => ({ ...m, off: !!ocupat('maquina_id', m.id) }));
     const val = (k, l, prev) => [ui.sel[k], prev].find((id) => l.some((x) => x.id === id && !x.off)) || (l.find((x) => !x.off) || {}).id;
-    const s = { obra: val('obra', obres, ultim.obra_id), tractor: val('tractor', tr, ultim.tractor_id), maquina: val('maquina', mq, ultim.maquina_id) };
+    const s = { obra: obraSel, tractor: val('tractor', tr, ultim.tractor_id), maquina: val('maquina', mq, ultim.maquina_id) };
     ui.sel = s;
     const pot = s.obra && s.tractor && s.maquina;
     return `${capXofer(j ? "Canviar d'equip" : 'Començar el dia')}
@@ -53,7 +57,7 @@
     const fitxa = `<div class="equip" style="background:${c}"><div><strong>${esc(m.nom)}</strong><span>Tractor ${esc(per('tractors', j.tractor_id).matricula)}</span></div>
       ${!j.carregada && j.estat === 'treballant' ? btn('v:canvi', 'Canviar') : ''}</div>
       <div class="dades"><div><small>Inici</small><b>${hm(j.inici)}</b></div>
-      ${t.perHores ? `<div><small>Treballades</small><b>${C.durada(t.treballades)}</b></div>` : `<div><small>Viatges</small><b>${j.viatges}</b></div>`}
+      ${t.perHores ? `<div><small>Treballades</small><b>${C.durada(t.treballades)}</b></div>` : `<div><small>Viatges</small><b>${j.viatges}${per('obres', j.obra_id).viatges_previstos ? ' de ' + per('obres', j.obra_id).viatges_previstos : ''}</b></div>`}
       ${j.estat === 'treballant' ? btn('pausa', 'Pausa', 'sec') : ''}</div>`;
     const peu = `<div class="espai"></div>
       ${btn('v:incidencia', "Avisar d'una incidència", 'incid')}
@@ -119,7 +123,7 @@
       <h2>Avui</h2>
       <div class="taula"><table><thead><tr><th>Xòfer</th><th>Tractor</th><th>Màquina</th><th>Obra</th><th>Viatges / hores</th><th>Estat</th><th>Últim toc</th></tr></thead><tbody>
       ${deu.map((j) => { const t = tot(j); return `<tr><td>${esc(nomUser(j.user_id))}</td><td>${esc(per('tractors', j.tractor_id).matricula)}</td><td>${esc(per('maquines', j.maquina_id).nom)}</td><td>${esc(per('obres', j.obra_id).nom)}</td>
-        <td>${t.perHores ? C.durada(t.facturables) : j.viatges}</td><td>${{ tancada: 'Finalitzada', pausa: 'En pausa', aturada: 'Aturada' }[j.estat] || (t.perHores ? 'Treballant' : j.carregada ? 'Carregada' : 'Buida')}</td><td>${hm(j.darrer.ts)}</td></tr>`; }).join('') || '<tr><td colspan="7">Ningú ha començat la jornada.</td></tr>'}
+        <td>${t.perHores ? C.durada(t.facturables) : j.viatges + (per('obres', j.obra_id).viatges_previstos ? ' de ' + per('obres', j.obra_id).viatges_previstos : '')}</td><td>${{ tancada: 'Finalitzada', pausa: 'En pausa', aturada: 'Aturada' }[j.estat] || (t.perHores ? 'Treballant' : j.carregada ? 'Carregada' : 'Buida')}</td><td>${hm(j.darrer.ts)}</td></tr>`; }).join('') || '<tr><td colspan="7">Ningú ha començat la jornada.</td></tr>'}
       </tbody></table></div>`;
   }
 
@@ -162,9 +166,13 @@
         : `<div class="alerta"><span>${resum(x)}${x.actiu ? '' : ' · <em>desactivat</em>'}</span>${btn('editar', 'Editar', 'sec', `data-id="${x.id}"`)}</div>`).join('')}`;
   }
   const obresV = () => llista('obres', S.db.obres,
-    (o) => `<strong>${esc(o.nom)}</strong> · banyera per ${o.mode_banyera}`,
+    (o) => `<strong>${esc(o.nom)}</strong> · banyera per ${o.mode_banyera} · ${(o.tractors_ids || []).length || 'tots'} tractors · ${(o.maquines_ids || []).length || 'totes'} màquines`,
     (o) => camp('nom', "Nom de l'obra", o.nom) + camp('capatas_email', 'Correu del capatàs (per a la fase 2)', o.capatas_email, 'email', '')
       + tria('mode_banyera', 'La banyera compta per', `<option value="viatges">Viatges</option><option value="hores" ${o.mode_banyera === 'hores' ? 'selected' : ''}>Hores</option>`)
+      + camp('viatges_previstos', 'Viatges previstos per jornada (opcional)', o.viatges_previstos ?? '', 'number', 'min="1" max="500"')
+      + '<h2>Equips que hi treballen</h2><p class="nota">Si no en marques cap, el xòfer els veurà tots.</p>'
+      + actius('tractors').map((t) => casella('eq_t:' + t.id, esc(t.matricula), (o.tractors_ids || []).includes(t.id))).join('')
+      + actius('maquines').map((m) => casella('eq_m:' + m.id, esc(m.nom), (o.maquines_ids || []).includes(m.id))).join('')
       + '<p class="nota">La trailla compta sempre per hores. En obres per hores, es factura:</p>'
       + casella('fact_pauses', 'Les pauses', o.fact_pauses ?? true) + casella('fact_espera', "L'espera i el trànsit", o.fact_espera ?? true) + casella('fact_avaries', 'Les avaries i accidents', o.fact_avaries));
   const usuarisV = () => llista('profiles', S.db.profiles,
@@ -259,6 +267,14 @@
     const f = ev.target, kind = f.dataset.f, id = f.dataset.id;
     const d = Object.fromEntries(new FormData(f));
     for (const c of f.querySelectorAll('input[type=checkbox]')) d[c.name] = c.checked;
+    if (kind === 'obres') {
+      d.tractors_ids = []; d.maquines_ids = [];
+      for (const k of Object.keys(d)) {
+        if (k.startsWith('eq_t:')) { if (d[k]) d.tractors_ids.push(k.slice(5)); delete d[k]; }
+        else if (k.startsWith('eq_m:')) { if (d[k]) d.maquines_ids.push(k.slice(5)); delete d[k]; }
+      }
+      d.viatges_previstos = d.viatges_previstos ? parseInt(d.viatges_previstos, 10) : null;
+    }
     if ('motiu' in d && !d.motiu.trim()) { ui.msg = 'Cal escriure el motiu.'; return render(); }
     const boto = ev.submitter; if (boto) boto.disabled = true;
     try {
